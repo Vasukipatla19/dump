@@ -1,0 +1,88 @@
+source "https://rubygems.org"
+
+# Core Fluentd
+gem "fluentd", "~> 1.19.0"
+
+# HTTP clients - faraday v2.x required by opensearch 1.1+
+gem "faraday", ">= 2.0.0", "< 3.0.0"
+gem "faraday-excon", ">= 2.0.0", "< 3.0.0"
+gem "httpclient"
+
+# === REQUIRED Log Forwarding Plugins ===
+# Elasticsearch (v6.0.0 - May 2025, supports ES 7.17.x)
+gem "fluent-plugin-elasticsearch", "~> 6.0.0"
+
+# OpenSearch (v1.1.5 - Oct 2024, requires faraday 2.x)
+gem "fluent-plugin-opensearch", "~> 1.1.5"
+
+# Custom Splunk HEC plugin (modernized radiant version, published Nov 2025)
+# NOTE: compatibility for `@type splunk_hec` is provided by an extra loader file in the image build
+#       so we stay on the published 0.1.2 gem version
+gem "fluent-plugin-splunk-hec-radiant", "~> 0.1.2"
+
+# Custom Sumo Logic plugin (modernized, published Nov 2025)
+# 0.1.3 relaxes JSON handling to behave more like the original sumologic_output plugin
+# when only `endpoint` is configured.
+gem "fluent-plugin-sumologic-radiant", "~> 0.1.3"
+
+# Grafana Loki (v1.2.20 - Feb 2023, supports Ruby >= 2.7 including 3.3)
+gem "fluent-plugin-grafana-loki", "~> 1.2.20"
+
+# Prometheus metrics export
+gem "fluent-plugin-prometheus", "~> 2.0.0"
+
+# Log parsing
+gem "fluent-plugin-grok-parser", "~> 2.0"
+
+# === OPTIONAL Plugins (uncomment if needed) ===
+# AWS S3 (v1.8.3 - latest, Feb 2025)
+# gem "fluent-plugin-s3", "~> 1.8.0"
+
+# Azure Blob Storage (use -lts fork for active maintenance)
+# gem "fluent-plugin-azure-storage-append-blob-lts", "~> 0.6.3"
+
+# Azure Log Analytics
+# gem "fluent-plugin-azure-loganalytics", "~> 0.3.0"
+
+# Azure Event Hubs (use Kafka plugin approach - see README)
+# gem "fluent-plugin-kafka", ">= 0.19.4"
+
+# Datadog monitoring
+# gem "fluent-plugin-datadog"
+
+# Core dependencies
+gem "yajl-ruby", "~> 1.0"
+gem "json"
+gem "async", "~> 2.10"  # Updated for Fluentd 1.19
+gem "async-http", "~> 0.86"  # Updated for async 2.x
+gem "bigdecimal"
+gem "console", "~> 1.34"
+gem "oj"
+gem "nokogiri"
+
+# Explicitly specify these gems to ensure they're installed
+gem "cool.io"
+gem "http_parser.rb"
+gem "msgpack"
+gem "strptime"
+
+# Elasticsearch client - constrained to 7.x for ES 7.17.x compatibility
+# Note: ES plugin 6.0 doesn't constrain this, so we must specify it
+gem "elasticsearch", "~> 7.17"
+
+# Ruby 3.x standard library gems (removed from stdlib, must be explicit)
+gem "net-pop"
+gem "net-smtp"
+gem "net-imap", ">= 0.5.6"
+
+# Security vulnerability fixes
+gem "rexml", ">= 3.4.2"  # CVE-2024-43398, CVE-2025-58767: DoS vulnerabilities
+gem "webrick", ">= 1.8.2"  # CVE-2025-6442: HTTP Request Smuggling
+gem "rack", ">= 3.1.18", "< 3.2"  # Multiple CVEs (updated from 3.0.14)
+gem "json-jwt", "~> 1.15.3", ">= 1.15.3.1"  # CVE-2023-51774: Signature bypass
+
+# Build tools
+gem "bundler", ">= 2.5.0"
+
+# Conditional plugins (uncomment if needed)
+# gem "fluent-plugin-kafka", ">= 0.19.4"  # Uncomment if using Kafka

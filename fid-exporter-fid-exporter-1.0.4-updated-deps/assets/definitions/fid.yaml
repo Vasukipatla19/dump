@@ -1,0 +1,310 @@
+- name: monitor
+  search: 'cn=Monitor'
+  filter: '(cn=monitor)'
+  attributes: 
+    metrics:
+      connectionCount:
+        type: gauge # type: counter -> it always increases type: gauge -> represent a state
+        metric_name: connection_count
+        help: "the total (cumulative) number of connections established to RadiantOne FID since last startup"
+      connectionIdleTimeout:
+        type: gauge 
+        metric_name: connection_idle_timeout
+        help: "The value of the Idle Timeout property configured for RadiantOne FID"
+      connectionMax:
+        type: gauge
+        metric_name: connection_max
+        help: "The maximum concurrent connections allowed to RadiantOne FID"
+      connectionPeak:
+        type: gauge
+        metric_name: connection_peak
+        help: "The peak number of concurrent connections to RadiantOne FID since last startup."
+      currentConnections:
+        type: gauge
+        metric_name: current_connections
+        help: "The live number of concurrent connections to RadiantOne FID (will never be more than connectionMax). This number increases or decreases depending on new connections coming into RadiantOne FID or existing connections being closed"
+      cpuPeak:
+        type: gauge
+        metric_name: cpu_peak
+        help: "Highest percentage of system CPU utilized since server startup"
+      cpuUsed:
+        type: gauge
+        metric_name: cpu_used
+        help: "Current amount of system CPU utilized"
+      diskPeak:
+        type: gauge
+        metric_name: disk_peak
+        help: "The peak amount of machine disk space used (in bytes) since startup"
+      diskTotal:
+        type: gauge
+        metric_name: disk_total
+        help: "Total amount of machine disk space (in bytes) on the machine storage device"
+      diskUsed:
+        type: gauge
+        metric_name: disk_used
+        help: "Current amount of machine disk-space used (in bytes)"
+      lookThroughLimit:
+        type: gauge
+        metric_name: look_through_limit
+        help: "The value of the Look Through Limit property configured for RadiantOne FID"
+      memAllocated:
+        type: gauge
+        metric_name: memory_allocated
+        help: "The total amount of memory allocated for the RadiantOne FID node"
+      memMax:
+        type: gauge
+        metric_name: memory_max
+        help: "Maximum amount of memory (Java heap size) configured for the VDS instance"
+      memUsed:
+        type: gauge
+        metric_name: memory_used
+        help: "The total amount of memory currently used by RadiantOne FID. This number fluctuates (as the server is running) depending on how much memory it needs to serve client requests and how fast the Garbage Collector (GC) can recycle the discarded resources."
+      memPeak:
+        type: gauge
+        metric_name: memory_peak
+        help: "The peak memory usage of RadiantOne FID since last startup"
+      opCount:
+        type: gauge
+        metric_name: operation_count
+        help: "The total number of operations RadiantOne FID has done on the connection"
+      readOPS:
+        type: gauge
+        metric_name: read_ops
+        help: "Read (search, bind, or compare) rate (op/s) during the last 5 seconds"
+      writeOPS:
+        type: gauge
+        metric_name: write_ops
+        help: "Write (add, delete, or modify) rate (op/s) during the last 5 seconds"
+      sizeLimit:
+        type: gauge
+        metric_name: size_limit
+        help: "The value of the Size Limit property configured for RadiantOne FID."
+      timeLimit:
+        type: gauge
+        metric_name: time_limit
+        help: "The value of the Time Limit property configured for RadiantOne FID." 
+      version:
+        metric_name: server_version
+        type: counter
+        help: "The version of RadiantOne FID"
+        translator: |
+          {{ range $value := .values }}
+            - value: {{ trimPrefix "RadiantOne " . }}
+          {{ end }}
+      starttime: &time_conversion
+        type: gauge
+        help: "The timestamp when RadiantOne FID started"
+        translator: |
+          {{ range $value := .values }}
+            - value: {{ (toDate "20060102150405Z" .).Unix }}
+          {{ end }}
+      currenttime: *time_conversion
+      connection:
+        type: gauge # issue with connection value when 26:20210914011426.409Z:cn=Directory Manager:0:0:0:0:0:0:0:1:35880@0:0:0:0:0:0:0:1:2389:272
+        help: "Live connections with operation count as value"
+        metric_name: connection
+        labels: [id,bind_dn,client_ip,client_port,server_port,op_count]
+        translator: |
+          {{ range $value := .values }}
+            {{ with splitList ":" $value }}
+            {{ $val1 := splitList "@" (index . 4) }}
+            - labels:
+                id: {{ index . 0 }}
+                bind_dn: {{ index . 2 }}
+                client_ip: {{ index . 3 }}
+                client_port: {{ index $val1 0 }}
+                server_port: {{ index . 5 }}
+                op_count: {{ index . 6 }}
+              value: {{ index . 6}}
+            {{ end }}
+          {{ else }}
+            []
+          {{ end }}
+- name: monitor_jndi_conn_pools
+  search: 'cn=jndi,cn=conn-pools,cn=monitor'
+  attributes:
+    metrics:
+      current-pool-size-anonymous: # - (dash) is not allowed in exported metric name
+        type: gauge
+        metric_name: current_pool_size_anonymous
+        help: "Number of connections in the pool that are currently connected using authentication type none"
+      current-pool-size-digest:
+        type: gauge
+        metric_name: current_pool_size_digest
+        help: "Number of JNDI connections in the pool that are currently connected using authentication type digest"
+      current-pool-size-simple:
+        type: gauge
+        metric_name: current_pool_size_simple
+        help: "Number of JNDI connections in the pool that are currently connected using authentication type simple"
+      initial-pool-size:
+        type: gauge
+        metric_name: initial_pool_size
+        help: "Number of JNDI connections created when initially connecting to the pool"
+      maximum-pool-size:
+        type: gauge
+        metric_name: maximum_pool_size
+        help: "The maximum number of JNDI connections. When the number of connections reaches this value, further connections are refused. A value of 0 (zero) means that the number of connections is unlimited"
+      preferred-pool-size:
+        type: gauge
+        metric_name: preferred_pool_size
+        help: "This is the optimal pool size. Idle connections are removed when the number of connections grows larger than this value. A value of zero means that there is no preferred size, so the number of idle connections is unlimited"
+- name: monitor_ldap_conn_pools
+  search: 'cn=ldap,cn=conn-pools,cn=monitor'
+  attributes:
+    metrics:
+      max-pool-size:
+        type: gauge
+        metric_name: ldap_max_pool_size
+        help: "The maximum number of LDAP connections. When the number of connections reaches this value, further connections are refused"
+      idle-timeout:
+        type: gauge
+        metric_name: ldap_idle_timeout
+        help: "The length of time that an LDAP connection may remain idle before being removed from the pool. A value of 0 (zero) means that the idle time is unlimited, so connections are never timed out"
+        translator: |
+          {{ range $value := .values }}
+            - value: {{ trimSuffix "s" . }}
+          {{ end }}
+      current-num-pools:
+        type: gauge
+        metric_name: ldap_current_num_pools
+        help: "Number of LDAP connections in the pool that are currently connected"
+- name: monitor_jdbc_conn_pools
+  search: 'cn=jdbc,cn=conn-pools,cn=monitor'
+  attributes:
+    metrics:
+      max-pool-size:
+        type: gauge
+        metric_name: jdbc_max_pool_size
+        help: "The maximum number of JDBC connections allowed. When the number of connections reaches this value, further connections are refused"
+      idle-timeout:
+        type: gauge
+        metric_name: jdbc_idle_timeout
+        help: "The length of time that a JDBC connection may remain idle before being removed from the pool. A value of 0 (zero) means that the idle time is unlimited, so connections are never timed out"
+        translator: |
+          {{ range $value := .values }}
+            - value: {{ trimSuffix "min" . }}
+          {{ end }}
+      current-num-pools:
+        type: gauge
+        metric_name: jdbc_current_jdbc_num_pools
+        help: "Number of JDBC connections in the pool that are currently connected"
+- name: monitor_processing_queue_non_ssl_1
+  search: 'cn=ProcessQ_1,cn=processor,cn=monitor'
+  attributes:
+    metrics:
+      opExecuting:
+        type: gauge
+        metric_name: pq_1_non_ssl_num_operations_executing
+        help: "operations currently being executed by RadiantOne FID"
+      opWaiting:
+        type: gauge
+        metric_name: pq_1_non_ssl_num_operations_waiting
+        help: "operations waiting in the queue (waiting to be processed by RadiantOne FID)"
+      threadPoolMaxSize:
+        type: gauge
+        metric_name: pq_1_non_ssl_thread_pool_max_size
+        help: "Value of the Max Concurrent Working Threads property configured for RadiantOne FID"
+      threadPoolPeakSize:
+        type: gauge
+        metric_name: pq_1_non_ssl_thread_pool_peak_size
+        help: "Peak number of threads used by RadiantOne FID to process requests."
+- name: monitor_processing_queue_non_ssl_2
+  search: 'cn=ProcessQ_2,cn=processor,cn=monitor'
+  attributes:
+    metrics:
+      opExecuting:
+        type: gauge
+        metric_name: pq_2_non_ssl_num_operations_executing
+        help: "operations currently being executed by RadiantOne FID"
+      opWaiting:
+        type: gauge
+        metric_name: pq_2_non_ssl_num_operations_waiting
+        help: "operations waiting in the queue (waiting to be processed by RadiantOne FID)"
+      threadPoolMaxSize:
+        type: gauge
+        metric_name: pq_2_non_ssl_thread_pool_max_size
+        help: "Value of the Max Concurrent Working Threads property configured for RadiantOne FID"
+      threadPoolPeakSize:
+        type: gauge
+        metric_name: pq_2_non_ssl_thread_pool_peak_size
+        help: "Peak number of threads used by RadiantOne FID to process requests."
+- name: monitor_processing_queue_non_ssl_intl
+  search: 'cn=ProcessQ_INTL,cn=processor,cn=monitor'
+  attributes:
+    metrics:
+      opExecuting:
+        type: gauge
+        metric_name: pq_intl_non_ssl_num_operations_executing
+        help: "operations currently being executed by RadiantOne FID"
+      opWaiting:
+        type: gauge
+        metric_name: pq_intl_non_ssl_num_operations_waiting
+        help: "operations waiting in the queue (waiting to be processed by RadiantOne FID)"
+      threadPoolMaxSize:
+        type: gauge
+        metric_name: pq_intl_non_ssl_thread_pool_max_size
+        help: "Value of the Max Concurrent Working Threads property configured for RadiantOne FID"
+      threadPoolPeakSize:
+        type: gauge
+        metric_name: pq_intl_non_ssl_thread_pool_peak_size
+        help: "Peak number of threads used by RadiantOne FID to process requests."
+- name: monitor_processing_queue_non_ssl_intl
+  search: 'cn=ProcessSSLQ_1,cn=processor,cn=monitor'
+  attributes:
+    metrics:
+      opExecuting:
+        type: gauge
+        metric_name: pq_1_ssl_num_operations_executing
+        help: "operations currently being executed by RadiantOne FID"
+      opWaiting:
+        type: gauge
+        metric_name: pq_1_ssl_num_operations_waiting
+        help: "operations waiting in the queue (waiting to be processed by RadiantOne FID)"
+      threadPoolMaxSize:
+        type: gauge
+        metric_name: pq_1_ssl_thread_pool_max_size
+        help: "Value of the Max Concurrent Working Threads property configured for RadiantOne FID"
+      threadPoolPeakSize:
+        type: gauge
+        metric_name: pq_1_ssl_thread_pool_peak_size
+        help: "Peak number of threads used by RadiantOne FID to process requests."
+- name: monitor_processing_queue_non_ssl_intl
+  search: 'cn=ProcessSSLQ_2,cn=processor,cn=monitor'
+  attributes:
+    metrics:
+      opExecuting:
+        type: gauge
+        metric_name: pq_2_ssl_num_operations_executing
+        help: "operations currently being executed by RadiantOne FID"
+      opWaiting:
+        type: gauge
+        metric_name: pq_2_ssl_num_operations_waiting
+        help: "operations waiting in the queue (waiting to be processed by RadiantOne FID)"
+      threadPoolMaxSize:
+        type: gauge
+        metric_name: pq_2_ssl_thread_pool_max_size
+        help: "Value of the Max Concurrent Working Threads property configured for RadiantOne FID"
+      threadPoolPeakSize:
+        type: gauge
+        metric_name: pq_2_ssl_thread_pool_peak_size
+        help: "Peak number of threads used by RadiantOne FID to process requests."
+- name: monitor_processing_queue_non_ssl_intl
+  search: 'cn=ProcessSSLQ_INTL,cn=processor,cn=monitor'
+  attributes:
+    metrics:
+      opExecuting:
+        type: gauge
+        metric_name: pq_intl_ssl_num_operations_executing
+        help: "operations currently being executed by RadiantOne FID"
+      opWaiting:
+        type: gauge
+        metric_name: pq_intl_ssl_num_operations_waiting
+        help: "operations waiting in the queue (waiting to be processed by RadiantOne FID)"
+      threadPoolMaxSize:
+        type: gauge
+        metric_name: pq_intl_ssl_thread_pool_max_size
+        help: "Value of the Max Concurrent Working Threads property configured for RadiantOne FID"
+      threadPoolPeakSize:
+        type: gauge
+        metric_name: pq_intl_ssl_thread_pool_peak_size
+        help: "Peak number of threads used by RadiantOne FID to process requests."

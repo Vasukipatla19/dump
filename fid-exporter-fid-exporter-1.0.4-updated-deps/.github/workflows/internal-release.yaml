@@ -1,0 +1,93 @@
+name: Build and Push Docker Image
+
+on:
+  push:
+    branches:
+      - fid-exporter-1.0.4-updated-deps
+  workflow_dispatch:
+
+jobs:
+  build_multiarch:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - linux/amd64
+          - linux/arm64
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+          - platform: linux/arm64
+            runner: rl-linux-arm64
+    env:
+      IMAGE_NAME: fid-exporter
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare
+        run: |
+          platform=${{ matrix.platform }}
+          echo "PLATFORM_PAIR=${platform//\//-}" >> $GITHUB_ENV
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: docker build
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: ${{ matrix.platform }}
+          tags: docker.io/radiantone/${{ env.IMAGE_NAME }}
+          provenance: true
+          sbom: true
+          outputs: type=image,push-by-digest=true,name-canonical=true,push=true
+      - name: Build artifact
+        run: |
+          mkdir -p ${{ runner.temp }}/${{ env.IMAGE_NAME }}-digests
+          digest="${{ steps.build.outputs.digest }}"
+          touch "${{ runner.temp }}/${{ env.IMAGE_NAME }}-digests/${digest#sha256:}"
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.IMAGE_NAME }}-digests-${{ env.PLATFORM_PAIR }}
+          path: ${{ runner.temp }}/${{ env.IMAGE_NAME }}-digests/*
+          if-no-files-found: error
+          retention-days: 1
+  multiarch_merge:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE_NAME: fid-exporter
+      IMAGE_TAG: "secure"
+    needs:
+      - build_multiarch
+    steps:
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/${{ env.IMAGE_NAME }}-digests
+          pattern: ${{ env.IMAGE_NAME }}-digests-*
+          merge-multiple: true
+      
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      
+      - name: merge multiarch image
+        working-directory: ${{ runner.temp }}/${{ env.IMAGE_NAME }}-digests
+        run: |
+          docker buildx imagetools create --tag docker.io/radiantone/${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }} \
+            $(printf 'docker.io/radiantone/${{ env.IMAGE_NAME }}@sha256:%s ' *)
+      
+      - name: inspect multiarch image
+        run: |
+          docker buildx imagetools inspect docker.io/radiantone/${{ env.IMAGE_NAME }}:${{ env.IMAGE_TAG }}
